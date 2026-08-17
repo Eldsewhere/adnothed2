@@ -13,7 +13,7 @@ import {
   Tooltip,
 } from "@mui/material";
 import { Icon } from "@mdi/react";
-import type { Label, Item, ItemFormValues } from "../types";
+import type { Label, Note, NoteFormValues } from "../types";
 import {
   mdiCalendar,
   mdiCalendarClock,
@@ -41,23 +41,23 @@ import {
   mdiSelectAll,
 } from "@mdi/js";
 import LabelIcon from "./ui/LabelIcon";
-import { NO_LABEL_FILTER_VALUE } from "../utils/itemFilters";
+import { NO_LABEL_FILTER_VALUE } from "../utils/noteFilters";
 
 type NoteFormProps = {
-  editingItem: Item | null;
+  editingNote: Note | null;
   initialText?: string;
   labels: Label[];
   dueLabel?: string;
   dueFutureCount?: number;
   onDueDateClick?: () => void;
-  onSubmit: (values: ItemFormValues) => void | boolean;
+  onSubmit: (values: NoteFormValues) => void | boolean;
   onCancelEdit: () => void;
   onFilterTextChange: (value: string) => void;
   onFilterLabelChange: (value: string) => void;
   onNoteTextChange?: (value: string) => void;
 };
 
-const emptyValues: ItemFormValues = { labelId: "", text: "" };
+const emptyValues: NoteFormValues = { labelId: "", text: "" };
 
 type QueryTemplate = {
   label: string;
@@ -169,7 +169,7 @@ const querySubmenuGroups: Record<
 };
 
 const NoteForm = ({
-  editingItem,
+  editingNote,
   initialText,
   labels,
   dueLabel,
@@ -187,7 +187,7 @@ const NoteForm = ({
     reset,
     setError,
     formState: { errors },
-  } = useForm<ItemFormValues>({
+  } = useForm<NoteFormValues>({
     defaultValues: initialText
       ? { labelId: "", text: initialText }
       : emptyValues,
@@ -208,11 +208,11 @@ const NoteForm = ({
   >(null);
   const [querySubmenuOpenLeft, setQuerySubmenuOpenLeft] = useState(false);
   const textAreaRef = useRef<HTMLTextAreaElement | null>(null);
-  const isEditing = editingItem !== null;
+  const isEditing = editingNote !== null;
 
   useEffect(() => {
-    const nextValues = editingItem
-      ? { labelId: editingItem.labelId ?? "", text: editingItem.text }
+    const nextValues = editingNote
+      ? { labelId: editingNote.labelId ?? "", text: editingNote.text }
       : initialText
         ? { labelId: "", text: initialText }
         : emptyValues;
@@ -226,7 +226,7 @@ const NoteForm = ({
       );
     }
   }, [
-    editingItem,
+    editingNote,
     isEditing,
     initialText,
     onFilterLabelChange,
@@ -647,7 +647,7 @@ const NoteForm = ({
                                   pointerEvents: "auto",
                                 }}
                               >
-                                {editingItem && (
+                                {editingNote && (
                                   <Tooltip title="Cancel edit">
                                     <IconButton
                                       onClick={() => {
@@ -678,14 +678,14 @@ const NoteForm = ({
                                 )}
                                 <Tooltip
                                   title={
-                                    editingItem ? "Update note" : "Add note"
+                                    editingNote ? "Update note" : "Add note"
                                   }
                                 >
                                   <IconButton
                                     type="submit"
                                     size="small"
                                     aria-label={
-                                      editingItem ? "Update note" : "Add note"
+                                      editingNote ? "Update note" : "Add note"
                                     }
                                     sx={{
                                       color: colors.lightGreen[400],

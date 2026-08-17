@@ -36,7 +36,7 @@ import {
   mdiNoteText,
   mdiOpenInNew,
 } from "@mdi/js";
-import type { Label, Item, ItemFilters as ItemFiltersValue } from "../types";
+import type { Label, Note, NoteFilters as noteFiltersValue } from "../types";
 import {
   dateRegex,
   formatDate,
@@ -46,7 +46,7 @@ import {
   matchesTextFilters,
   NO_LABEL_FILTER_VALUE,
   parseTextFilters,
-} from "../utils/itemFilters";
+} from "../utils/noteFilters";
 import { getFirstUrl } from "../utils/textPatterns";
 import dayjs, { type Dayjs } from "dayjs";
 import DueDateDialog from "./dialogs/DueDateDialog";
@@ -54,24 +54,24 @@ import LabelIcon from "./ui/LabelIcon";
 import NoteListRow from "./NoteListRow";
 
 type NoteListProps = {
-  items: Item[];
+  notes: Note[];
   labels: Label[];
-  filters: ItemFiltersValue;
-  mostRecentAddedItemId: string | null;
-  mostRecentEditedItemId: string | null;
+  filters: noteFiltersValue;
+  mostRecentAddedNoteId: string | null;
+  mostRecentEditedNoteId: string | null;
   dueDaysByDate?: Map<string, number>;
   noteCountsByDay?: Map<string, number>;
-  onEdit: (item: Item) => void;
-  onDelete: (item: Item) => void;
-  onCopy: (item: Item) => void;
-  onShareLink: (item: Item) => void;
-  onToggleBullet: (item: Item) => void;
-  onAddCheckboxes: (item: Item) => void;
-  onToggleCheckbox: (item: Item, rowIndex: number) => void;
-  onNotify: (item: Item) => void;
-  onLabelChange: (item: Item, labelId: string | null) => void;
-  onDueChange: (item: Item, due: number | null) => void;
-  onPin: (item: Item) => void;
+  onEdit: (note: Note) => void;
+  onDelete: (note: Note) => void;
+  onCopy: (note: Note) => void;
+  onShareLink: (note: Note) => void;
+  onToggleBullet: (note: Note) => void;
+  onAddCheckboxes: (note: Note) => void;
+  onToggleCheckbox: (note: Note, rowIndex: number) => void;
+  onNotify: (note: Note) => void;
+  onLabelChange: (note: Note, labelId: string | null) => void;
+  onDueChange: (note: Note, due: number | null) => void;
+  onPin: (note: Note) => void;
   selectMode: boolean;
   selectedIds: Set<string>;
   onToggleSelect: (id: string) => void;
@@ -136,16 +136,16 @@ function isTomorrow(date: number): boolean {
   return target.isSame(tomorrow, "day");
 }
 
-const isPriorityItem = (item: Item): boolean =>
-  item.pinned ||
-  (item.due !== undefined && (isToday(item.due) || isTomorrow(item.due)));
+const isPriorityNote = (note: Note): boolean =>
+  note.pinned ||
+  (note.due !== undefined && (isToday(note.due) || isTomorrow(note.due)));
 
 const NoteList = ({
-  items,
+  notes,
   labels,
   filters,
-  mostRecentAddedItemId,
-  mostRecentEditedItemId,
+  mostRecentAddedNoteId,
+  mostRecentEditedNoteId,
   dueDaysByDate,
   noteCountsByDay,
   onEdit,
@@ -166,35 +166,35 @@ const NoteList = ({
 }: NoteListProps) => {
   const [menuAnchor, setMenuAnchor] = useState<{
     el: HTMLElement;
-    item: Item;
+    note: Note;
   } | null>(null);
   const [shareMenuAnchor, setShareMenuAnchor] = useState<{
     el: HTMLElement;
-    item: Item;
+    note: Note;
   } | null>(null);
   const [searchMenuAnchor, setSearchMenuAnchor] = useState<{
     el: HTMLElement;
-    item: Item;
+    note: Note;
     selectedText?: string;
   } | null>(null);
-  const [overflowModalItemId, setOverflowModalItemId] = useState<string | null>(
+  const [overflowModalnoteId, setOverflowModalnoteId] = useState<string | null>(
     null,
   );
   const [formatMenuAnchor, setFormatMenuAnchor] = useState<HTMLElement | null>(
     null,
   );
-  const [formatMenuItem, setFormatMenuItem] = useState<Item | null>(null);
-  const [overflowingItemIds, setOverflowingItemIds] = useState<Set<string>>(
+  const [formatMenuNote, setformatMenuNote] = useState<Note | null>(null);
+  const [overflowingnoteIds, setOverflowingnoteIds] = useState<Set<string>>(
     new Set(),
   );
-  const [expandableItemIds, setExpandableItemIds] = useState<Set<string>>(
+  const [expandablenoteIds, setExpandableNoteIds] = useState<Set<string>>(
     new Set(),
   );
   const [labelMenuAnchor, setLabelMenuAnchor] = useState<{
     el: HTMLElement;
-    item: Item;
+    note: Note;
   } | null>(null);
-  const [dueDateDialogItem, setDueDateDialogItem] = useState<Item | null>(null);
+  const [dueDateDialogNote, setdueDateDialogNote] = useState<Note | null>(null);
   const [dueDateValue, setDueDateValue] = useState<Dayjs | null>(null);
   const [dueHour12, setDueHour12] = useState<number>(12);
   const [dueAmPm, setDueAmPm] = useState<"AM" | "PM">("AM");
@@ -215,10 +215,10 @@ const NoteList = ({
     [labels],
   );
 
-  const sortedItems = useMemo(() => {
+  const sortedNotes = useMemo(() => {
     const todayUnix = today.unix();
     const dayAfterTomorrowUnix = today.add(2, "day").unix();
-    return [...items].sort((a, b) => {
+    return [...notes].sort((a, b) => {
       const aPinned = a.pinned ? 1 : 0;
       const bPinned = b.pinned ? 1 : 0;
       if (aPinned !== bPinned) return bPinned - aPinned;
@@ -236,10 +236,10 @@ const NoteList = ({
 
       return b.createdAt - a.createdAt;
     });
-  }, [items, today]);
-  const overflowModalItem = useMemo(
-    () => items.find((item) => item.id === overflowModalItemId) ?? null,
-    [items, overflowModalItemId],
+  }, [notes, today]);
+  const overflowModalNote = useMemo(
+    () => notes.find((note) => note.id === overflowModalnoteId) ?? null,
+    [notes, overflowModalnoteId],
   );
 
   useEffect(() => {
@@ -261,48 +261,48 @@ const NoteList = ({
     setMenuAnchor(null);
     setShareMenuAnchor(null);
     setSearchMenuAnchor(null);
-    setOverflowModalItemId(null);
+    setOverflowModalnoteId(null);
   };
 
-  const handleEdit = (item: Item) => {
-    onEdit(item);
+  const handleEdit = (note: Note) => {
+    onEdit(note);
     closeMenu();
   };
 
-  const handleDelete = (item: Item) => {
-    onDelete(item);
+  const handleDelete = (note: Note) => {
+    onDelete(note);
     closeMenu();
   };
 
-  const handleCopy = (item: Item) => {
-    onCopy(item);
+  const handleCopy = (note: Note) => {
+    onCopy(note);
     closeMenu();
   };
 
-  const handleNotify = (item: Item) => {
-    onNotify(item);
+  const handleNotify = (note: Note) => {
+    onNotify(note);
     closeMenu();
   };
 
-  const handleToggleBullet = (item: Item) => {
-    onToggleBullet(item);
+  const handleToggleBullet = (note: Note) => {
+    onToggleBullet(note);
     closeMenu();
   };
 
-  const getSelectedTextForItem = (itemId: string): string | undefined => {
+  const getSelectedTextForNote = (noteId: string): string | undefined => {
     const selection = window.getSelection();
     const selectedText = selection?.toString().trim();
     if (!selectedText || !selection?.anchorNode || !selection.focusNode) {
       return undefined;
     }
 
-    const itemText = Array.from(
-      document.querySelectorAll<HTMLElement>("[data-item-text-id]"),
-    ).find((element) => element.dataset.itemTextId === itemId);
+    const noteText = Array.from(
+      document.querySelectorAll<HTMLElement>("[data-note-text-id]"),
+    ).find((element) => element.dataset.noteTextId === noteId);
     if (
-      !itemText ||
-      !itemText.contains(selection.anchorNode) ||
-      !itemText.contains(selection.focusNode)
+      !noteText ||
+      !noteText.contains(selection.anchorNode) ||
+      !noteText.contains(selection.focusNode)
     ) {
       return undefined;
     }
@@ -311,76 +311,76 @@ const NoteList = ({
   };
 
   const handleSearch = (
-    item: Item,
+    note: Note,
     searchUrl: (query: string) => string,
     selectedText?: string,
   ) => {
     window.open(
-      searchUrl(encodeURIComponent(getSearchQuery(selectedText ?? item.text))),
+      searchUrl(encodeURIComponent(getSearchQuery(selectedText ?? note.text))),
       "_blank",
       "noopener,noreferrer",
     );
     closeMenu();
   };
 
-  const handleOpen = (item: Item) => {
-    const url = getFirstUrl(item.text);
+  const handleOpen = (note: Note) => {
+    const url = getFirstUrl(note.text);
     if (url) {
       window.open(url, "_blank", "noopener,noreferrer");
     }
     closeMenu();
   };
 
-  const handleShare = async (item: Item) => {
+  const handleShare = async (note: Note) => {
     closeMenu();
     if (navigator.share) {
-      await navigator.share({ text: item.text });
+      await navigator.share({ text: note.text });
     } else {
-      await navigator.clipboard.writeText(item.text);
+      await navigator.clipboard.writeText(note.text);
     }
   };
 
-  const handleShareLink = (item: Item) => {
-    onShareLink(item);
+  const handleShareLink = (note: Note) => {
+    onShareLink(note);
     closeMenu();
   };
 
-  const updateOverflowState = (itemId: string, element: HTMLElement | null) => {
+  const updateOverflowState = (noteId: string, element: HTMLElement | null) => {
     if (!element) return;
     const isOverflowing =
       element.scrollWidth > element.clientWidth ||
       element.scrollHeight > element.clientHeight;
-    setOverflowingItemIds((currentIds) => {
-      if (!isOverflowing || currentIds.has(itemId)) return currentIds;
+    setOverflowingnoteIds((currentIds) => {
+      if (!isOverflowing || currentIds.has(noteId)) return currentIds;
       const nextIds = new Set(currentIds);
-      nextIds.add(itemId);
+      nextIds.add(noteId);
       return nextIds;
     });
-    if (!overflowingItemIds.has(itemId)) return;
-    setExpandableItemIds((currentIds) => {
+    if (!overflowingnoteIds.has(noteId)) return;
+    setExpandableNoteIds((currentIds) => {
       const isVerticallyOverflowing =
         element.scrollHeight > element.clientHeight;
-      if (isVerticallyOverflowing === currentIds.has(itemId)) return currentIds;
+      if (isVerticallyOverflowing === currentIds.has(noteId)) return currentIds;
       const nextIds = new Set(currentIds);
       if (isVerticallyOverflowing) {
-        nextIds.add(itemId);
+        nextIds.add(noteId);
       } else {
-        nextIds.delete(itemId);
+        nextIds.delete(noteId);
       }
       return nextIds;
     });
   };
 
-  const openLabelMenu = (event: MouseEvent<HTMLElement>, item: Item) => {
-    setLabelMenuAnchor({ el: event.currentTarget, item });
+  const openLabelMenu = (event: MouseEvent<HTMLElement>, note: Note) => {
+    setLabelMenuAnchor({ el: event.currentTarget, note });
   };
 
   const closeLabelMenu = () => setLabelMenuAnchor(null);
 
-  const openDueDateDialog = (item: Item) => {
-    setDueDateDialogItem(item);
-    if (item.due) {
-      const d = dayjs.unix(item.due);
+  const openDueDateDialog = (note: Note) => {
+    setdueDateDialogNote(note);
+    if (note.due) {
+      const d = dayjs.unix(note.due);
       setDueDateValue(d.startOf("day"));
       const h24 = d.hour();
       const rawMinute = d.minute();
@@ -412,7 +412,7 @@ const NoteList = ({
   };
 
   const handleSaveDueDate = () => {
-    if (!dueDateDialogItem || !dueDateValue) return;
+    if (!dueDateDialogNote || !dueDateValue) return;
     const h24 =
       dueAmPm === "AM"
         ? dueHour12 === 12
@@ -422,12 +422,12 @@ const NoteList = ({
           ? 12
           : dueHour12 + 12;
     const combined = dueDateValue.hour(h24).minute(dueMinute).second(0);
-    onDueChange(dueDateDialogItem, combined.unix());
-    setDueDateDialogItem(null);
+    onDueChange(dueDateDialogNote, combined.unix());
+    setdueDateDialogNote(null);
   };
 
   const handleAddToGoogleCalendar = () => {
-    if (!dueDateDialogItem || !dueDateValue) return;
+    if (!dueDateDialogNote || !dueDateValue) return;
     const h24 =
       dueAmPm === "AM"
         ? dueHour12 === 12
@@ -441,7 +441,7 @@ const NoteList = ({
     const formatGoogleDate = (date: Dayjs) => date.format("YYYYMMDDTHHmmss");
     const params = new URLSearchParams({
       action: "TEMPLATE",
-      text: dueDateDialogItem.text,
+      text: dueDateDialogNote.text,
       dates: `${formatGoogleDate(start)}/${formatGoogleDate(end)}`,
       ctz: Intl.DateTimeFormat().resolvedOptions().timeZone,
     });
@@ -456,7 +456,7 @@ const NoteList = ({
     if (!labelMenuAnchor) {
       return;
     }
-    onLabelChange(labelMenuAnchor.item, labelId);
+    onLabelChange(labelMenuAnchor.note, labelId);
     closeLabelMenu();
   };
 
@@ -465,83 +465,83 @@ const NoteList = ({
     [filters.text],
   );
 
-  const filteredItems = useMemo(
+  const filteredNotes = useMemo(
     () =>
-      sortedItems.filter((item, index) => {
+      sortedNotes.filter((note, index) => {
         if (filters.labelId === NO_LABEL_FILTER_VALUE) {
-          if (item.labelId !== null) {
+          if (note.labelId !== null) {
             return false;
           }
         } else if (
           filters.labelId &&
-          item.labelId !== filters.labelId
+          note.labelId !== filters.labelId
         ) {
           return false;
         }
         if (
           !matchesTextFilters(
-            item.text,
-            item.createdAt,
+            note.text,
+            note.createdAt,
             index,
-            sortedItems.length,
+            sortedNotes.length,
             parsedTextFilters,
-            item.due,
-            item.labelId,
+            note.due,
+            note.labelId,
           )
         ) {
           return false;
         }
-        const itemDate = formatDate(item.createdAt);
+        const noteDate = formatDate(note.createdAt);
         const hasStartDate =
           filters.date.length === 10 && dateRegex.test(filters.date);
         const hasEndDate =
           filters.endDate.length === 10 && dateRegex.test(filters.endDate);
 
-        if (hasStartDate && itemDate < filters.date.trim()) {
+        if (hasStartDate && noteDate < filters.date.trim()) {
           return false;
         }
-        if (hasEndDate && itemDate > filters.endDate.trim()) {
+        if (hasEndDate && noteDate > filters.endDate.trim()) {
           return false;
         }
         if (filters.dueDate) {
-          if (!item.due || formatDate(item.due) !== filters.dueDate) {
+          if (!note.due || formatDate(note.due) !== filters.dueDate) {
             return false;
           }
         }
         if (filters.weekday !== null) {
-          const itemCreatedDate = formatDate(item.createdAt);
-          const itemDueDate =
-            item.due !== undefined ? formatDate(item.due) : null;
+          const noteCreatedDate = formatDate(note.createdAt);
+          const noteDueDate =
+            note.due !== undefined ? formatDate(note.due) : null;
           if (
-            itemCreatedDate !== filters.weekday &&
-            itemDueDate !== filters.weekday
+            noteCreatedDate !== filters.weekday &&
+            noteDueDate !== filters.weekday
           ) {
             return false;
           }
         }
         if (filters.hasDue) {
           const todayUnix = dayjs().startOf("day").unix();
-          if (item.due === undefined || item.due < todayUnix) {
+          if (note.due === undefined || note.due < todayUnix) {
             return false;
           }
         }
         return true;
       }),
-    [sortedItems, filters, parsedTextFilters],
+    [sortedNotes, filters, parsedTextFilters],
   );
 
   const dayIndexByDate = useMemo(() => {
     const map = new Map<string, number>();
     const dates = [
-      ...new Set(filteredItems.map((item) => formatDate(item.createdAt))),
+      ...new Set(filteredNotes.map((note) => formatDate(note.createdAt))),
     ];
     dates.sort((a, b) => b.localeCompare(a));
     dates.forEach((date, index) => map.set(date, index));
     return map;
-  }, [filteredItems]);
+  }, [filteredNotes]);
 
-  const rowHeights = filteredItems.map((item) =>
-    overflowingItemIds.has(item.id) ? EXPANDED_ROW_HEIGHT : ROW_HEIGHT,
+  const rowHeights = filteredNotes.map((note) =>
+    overflowingnoteIds.has(note.id) ? EXPANDED_ROW_HEIGHT : ROW_HEIGHT,
   );
   const rowOffsets = rowHeights.reduce<number[]>((offsets, height) => {
     offsets.push((offsets.at(-1) ?? 0) + height);
@@ -556,21 +556,21 @@ const NoteList = ({
   );
   const startIndex = Math.max(
     0,
-    (firstVisibleIndex === -1 ? filteredItems.length : firstVisibleIndex) -
+    (firstVisibleIndex === -1 ? filteredNotes.length : firstVisibleIndex) -
       OVERSCAN,
   );
   const endIndex = Math.min(
-    filteredItems.length,
-    (lastVisibleIndex === -1 ? filteredItems.length : lastVisibleIndex + 1) +
+    filteredNotes.length,
+    (lastVisibleIndex === -1 ? filteredNotes.length : lastVisibleIndex + 1) +
       OVERSCAN,
   );
-  const visibleItems = filteredItems.slice(startIndex, endIndex);
+  const visibleNotes = filteredNotes.slice(startIndex, endIndex);
 
   return (
     <Box>
-      {filteredItems.length === 0 ? (
+      {filteredNotes.length === 0 ? (
         <Alert severity="info" sx={{ textAlign: "left" }}>
-          {sortedItems.length === 0 ? (
+          {sortedNotes.length === 0 ? (
             <>
               <Box>No notes added yet</Box>
               <Box sx={{ mt: 0.5 }}>
@@ -608,47 +608,47 @@ const NoteList = ({
           }}
         >
           <Box sx={{ height: totalHeight, position: "relative" }}>
-            {visibleItems.map((item, i) => {
+            {visibleNotes.map((note, i) => {
               const index = startIndex + i;
-              const label = item.labelId
-                ? labelsById.get(item.labelId)
+              const label = note.labelId
+                ? labelsById.get(note.labelId)
                 : undefined;
               const dayIndex =
-                dayIndexByDate.get(formatDate(item.createdAt)) ?? 0;
+                dayIndexByDate.get(formatDate(note.createdAt)) ?? 0;
 
-              const isPrioritary = isPriorityItem(item);
-              const previousItem = filteredItems[index - 1];
-              const nextItem = filteredItems[index + 1];
+              const isPrioritary = isPriorityNote(note);
+              const previousNote = filteredNotes[index - 1];
+              const nextNote = filteredNotes[index + 1];
               const isPriorityGroupStart =
-                isPrioritary && (!previousItem || !isPriorityItem(previousItem));
+                isPrioritary && (!previousNote || !isPriorityNote(previousNote));
               const isPriorityGroupEnd =
-                isPrioritary && (!nextItem || !isPriorityItem(nextItem));
+                isPrioritary && (!nextNote || !isPriorityNote(nextNote));
               const isNonPriorityGroupStart =
                 !isPrioritary &&
-                (!previousItem || isPriorityItem(previousItem));
+                (!previousNote || isPriorityNote(previousNote));
               const isNonPriorityGroupEnd =
-                !isPrioritary && (!nextItem || isPriorityItem(nextItem));
-              const isLastItem = index === filteredItems.length - 1;
+                !isPrioritary && (!nextNote || isPriorityNote(nextNote));
+              const isLastNote = index === filteredNotes.length - 1;
               const isPriorityBoundary =
-                isPrioritary && (!nextItem || !isPriorityItem(nextItem));
-              const isMostRecentAddedItem =
-                mostRecentAddedItemId !== null &&
-                item.id === mostRecentAddedItemId;
-              const isMostRecentlyEditedItem =
-                mostRecentEditedItemId !== null &&
-                item.id === mostRecentEditedItemId;
+                isPrioritary && (!nextNote || !isPriorityNote(nextNote));
+              const isMostRecentAddedNote =
+                mostRecentAddedNoteId !== null &&
+                note.id === mostRecentAddedNoteId;
+              const isMostRecentlyEditedNote =
+                mostRecentEditedNoteId !== null &&
+                note.id === mostRecentEditedNoteId;
               const shouldHighlightRecentEdit =
-                isMostRecentAddedItem || isMostRecentlyEditedItem;
+                isMostRecentAddedNote || isMostRecentlyEditedNote;
 
               return (
                 <NoteListRow
-                  key={item.id}
+                  key={note.id}
                   top={rowOffsets[index] - rowHeights[index]}
                   height={rowHeights[index]}
-                  item={item}
+                  note={note}
                   label={label}
                   isPriority={isPrioritary}
-                  isLastItem={isLastItem}
+                  isLastNote={isLastNote}
                   isPriorityBoundary={isPriorityBoundary}
                   isPriorityGroupStart={isPriorityGroupStart}
                   isPriorityGroupEnd={isPriorityGroupEnd}
@@ -657,17 +657,17 @@ const NoteList = ({
                   dayIndex={dayIndex}
                   selectMode={selectMode}
                   selectedIds={selectedIds}
-                  isOverflowing={overflowingItemIds.has(item.id)}
-                  isExpandable={expandableItemIds.has(item.id)}
+                  isOverflowing={overflowingnoteIds.has(note.id)}
+                  isExpandable={expandablenoteIds.has(note.id)}
                   shouldHighlightRecentEdit={shouldHighlightRecentEdit}
                   onToggleSelect={onToggleSelect}
                   onOpenLabelMenu={openLabelMenu}
                   onToggleCheckbox={onToggleCheckbox}
-                  onOpenOverflow={(id) => setOverflowModalItemId(id)}
+                  onOpenOverflow={(id) => setOverflowModalnoteId(id)}
                   onOpenActionsMenu={(event, note) =>
-                    setMenuAnchor({ el: event.currentTarget, item: note })
+                    setMenuAnchor({ el: event.currentTarget, note: note })
                   }
-                  setItemTextRef={(element) => updateOverflowState(item.id, element)}
+                  setnoteTextRef={(element) => updateOverflowState(note.id, element)}
                 />
               );
             })}
@@ -675,7 +675,7 @@ const NoteList = ({
         </Box>
       )}
       <Menu anchorEl={menuAnchor?.el} open={!!menuAnchor} onClose={closeMenu}>
-        <MenuItem onClick={() => menuAnchor && handleNotify(menuAnchor.item)}>
+        <MenuItem onClick={() => menuAnchor && handleNotify(menuAnchor.note)}>
           <Box
             component="span"
             sx={{
@@ -693,7 +693,7 @@ const NoteList = ({
         <MenuItem
           onClick={() => {
             if (menuAnchor) {
-              onPin(menuAnchor.item);
+              onPin(menuAnchor.note);
               closeMenu();
             }
           }}
@@ -709,14 +709,14 @@ const NoteList = ({
             }}
           >
             <Icon
-              path={menuAnchor?.item.pinned ? mdiPinOff : mdiPin}
+              path={menuAnchor?.note.pinned ? mdiPinOff : mdiPin}
               size={0.7}
             />
           </Box>
-          {menuAnchor?.item.pinned ? "Unpin" : "Pin"}
+          {menuAnchor?.note.pinned ? "Unpin" : "Pin"}
         </MenuItem>
         <Divider sx={{ m: `0 !important` }} />
-        <MenuItem onClick={() => menuAnchor && handleCopy(menuAnchor.item)}>
+        <MenuItem onClick={() => menuAnchor && handleCopy(menuAnchor.note)}>
           <Box
             component="span"
             sx={{
@@ -736,7 +736,7 @@ const NoteList = ({
             if (menuAnchor) {
               setShareMenuAnchor({
                 el: event.currentTarget,
-                item: menuAnchor.item,
+                note: menuAnchor.note,
               });
             }
           }}
@@ -755,8 +755,8 @@ const NoteList = ({
           </Box>
           Share
         </MenuItem>
-        {menuAnchor && getFirstUrl(menuAnchor.item.text) ? (
-          <MenuItem onClick={() => handleOpen(menuAnchor.item)}>
+        {menuAnchor && getFirstUrl(menuAnchor.note.text) ? (
+          <MenuItem onClick={() => handleOpen(menuAnchor.note)}>
             <Box
               component="span"
               sx={{
@@ -777,8 +777,8 @@ const NoteList = ({
               if (menuAnchor) {
                 setSearchMenuAnchor({
                   el: event.currentTarget,
-                  item: menuAnchor.item,
-                  selectedText: getSelectedTextForItem(menuAnchor.item.id),
+                  note: menuAnchor.note,
+                  selectedText: getSelectedTextForNote(menuAnchor.note.id),
                 });
               }
             }}
@@ -802,7 +802,7 @@ const NoteList = ({
         <MenuItem
           onClick={() => {
             if (menuAnchor) {
-              openDueDateDialog(menuAnchor.item);
+              openDueDateDialog(menuAnchor.note);
               closeMenu();
             }
           }}
@@ -825,7 +825,7 @@ const NoteList = ({
           <MenuItem
             onClick={(event) => {
               if (menuAnchor) {
-                setFormatMenuItem(menuAnchor.item);
+                setformatMenuNote(menuAnchor.note);
                 setFormatMenuAnchor(event.currentTarget);
                 closeMenu();
               }
@@ -846,7 +846,7 @@ const NoteList = ({
             Format
           </MenuItem>
         )}
-        <MenuItem onClick={() => menuAnchor && handleEdit(menuAnchor.item)}>
+        <MenuItem onClick={() => menuAnchor && handleEdit(menuAnchor.note)}>
           <Box
             component="span"
             sx={{
@@ -861,7 +861,7 @@ const NoteList = ({
           </Box>
           Edit
         </MenuItem>
-        <MenuItem onClick={() => menuAnchor && handleDelete(menuAnchor.item)}>
+        <MenuItem onClick={() => menuAnchor && handleDelete(menuAnchor.note)}>
           <Box
             component="span"
             sx={{
@@ -885,7 +885,7 @@ const NoteList = ({
         transformOrigin={{ horizontal: "right", vertical: "center" }}
       >
         <MenuItem
-          onClick={() => shareMenuAnchor && handleShare(shareMenuAnchor.item)}
+          onClick={() => shareMenuAnchor && handleShare(shareMenuAnchor.note)}
         >
           <Box
             component="span"
@@ -903,7 +903,7 @@ const NoteList = ({
         </MenuItem>
         <MenuItem
           onClick={() =>
-            shareMenuAnchor && handleShareLink(shareMenuAnchor.item)
+            shareMenuAnchor && handleShareLink(shareMenuAnchor.note)
           }
         >
           <Box
@@ -932,7 +932,7 @@ const NoteList = ({
           onClick={() =>
             searchMenuAnchor &&
             handleSearch(
-              searchMenuAnchor.item,
+              searchMenuAnchor.note,
               (query) => `https://www.google.com/search?q=${query}`,
               searchMenuAnchor.selectedText,
             )
@@ -945,7 +945,7 @@ const NoteList = ({
           onClick={() =>
             searchMenuAnchor &&
             handleSearch(
-              searchMenuAnchor.item,
+              searchMenuAnchor.note,
               (query) => `https://chatgpt.com/?q=${query}`,
               searchMenuAnchor.selectedText,
             )
@@ -958,7 +958,7 @@ const NoteList = ({
           onClick={() =>
             searchMenuAnchor &&
             handleSearch(
-              searchMenuAnchor.item,
+              searchMenuAnchor.note,
               (query) => `https://www.reddit.com/search/?q=${query}`,
               searchMenuAnchor.selectedText,
             )
@@ -971,7 +971,7 @@ const NoteList = ({
           onClick={() =>
             searchMenuAnchor &&
             handleSearch(
-              searchMenuAnchor.item,
+              searchMenuAnchor.note,
               (query) =>
                 `https://www.youtube.com/results?search_query=${query}`,
               searchMenuAnchor.selectedText,
@@ -985,7 +985,7 @@ const NoteList = ({
           onClick={() =>
             searchMenuAnchor &&
             handleSearch(
-              searchMenuAnchor.item,
+              searchMenuAnchor.note,
               (query) =>
                 `https://www.google.com/maps/search/?api=1&query=${query}`,
               searchMenuAnchor.selectedText,
@@ -999,7 +999,7 @@ const NoteList = ({
           onClick={() =>
             searchMenuAnchor &&
             handleSearch(
-              searchMenuAnchor.item,
+              searchMenuAnchor.note,
               (query) =>
                 `https://www.instagram.com/explore/search/keyword/?q=${query}`,
               searchMenuAnchor.selectedText,
@@ -1013,7 +1013,7 @@ const NoteList = ({
           onClick={() =>
             searchMenuAnchor &&
             handleSearch(
-              searchMenuAnchor.item,
+              searchMenuAnchor.note,
               (query) => `https://open.spotify.com/search/${query}`,
               searchMenuAnchor.selectedText,
             )
@@ -1026,7 +1026,7 @@ const NoteList = ({
           onClick={() =>
             searchMenuAnchor &&
             handleSearch(
-              searchMenuAnchor.item,
+              searchMenuAnchor.note,
               (query) => `https://www.amazon.es/s?k=${query}`,
               searchMenuAnchor.selectedText,
             )
@@ -1036,10 +1036,10 @@ const NoteList = ({
           Amazon.es
         </MenuItem>
       </Menu>
-      {overflowModalItem && (
+      {overflowModalNote && (
         <Dialog
           open
-          onClose={() => setOverflowModalItemId(null)}
+          onClose={() => setOverflowModalnoteId(null)}
           fullWidth
           maxWidth="sm"
         >
@@ -1057,7 +1057,7 @@ const NoteList = ({
               <Typography variant="body2">
                 {(() => {
                   const label = labels.find(
-                    (label) => label.id === overflowModalItem?.labelId,
+                    (label) => label.id === overflowModalNote?.labelId,
                   );
 
                   return (
@@ -1088,7 +1088,7 @@ const NoteList = ({
               <IconButton
                 aria-label="Close"
                 size="small"
-                onClick={() => setOverflowModalItemId(null)}
+                onClick={() => setOverflowModalnoteId(null)}
                 sx={{
                   position: "absolute",
                   top: 4,
@@ -1109,7 +1109,7 @@ const NoteList = ({
                 overflowY: "auto",
               }}
             >
-              {overflowModalItem.text.split("\n").map((row, rowIndex) => {
+              {overflowModalNote.text.split("\n").map((row, rowIndex) => {
                 const checkboxMatch = row.match(CHECKBOX_ROW_PATTERN);
                 const isChecked = checkboxMatch?.[2]?.toLowerCase() === "x";
                 const rowText = checkboxMatch?.[3] ?? row;
@@ -1127,12 +1127,12 @@ const NoteList = ({
                       <Checkbox
                         slotProps={{
                           input: {
-                            "aria-labelledby": `item-text-${overflowModalItem.id}-row-${rowIndex}`,
+                            "aria-labelledby": `note-text-${overflowModalNote.id}-row-${rowIndex}`,
                           },
                         }}
                         checked={isChecked}
                         onChange={() =>
-                          onToggleCheckbox(overflowModalItem, rowIndex)
+                          onToggleCheckbox(overflowModalNote, rowIndex)
                         }
                         size="small"
                         sx={{ p: 0.25, mr: 0.5, mt: 0.1 }}
@@ -1141,7 +1141,7 @@ const NoteList = ({
                     <Typography
                       id={
                         checkboxMatch
-                          ? `item-text-${overflowModalItem.id}-row-${rowIndex}`
+                          ? `note-text-${overflowModalNote.id}-row-${rowIndex}`
                           : undefined
                       }
                       component="span"
@@ -1170,7 +1170,7 @@ const NoteList = ({
                 onClick={(event: MouseEvent<HTMLElement>) =>
                   setMenuAnchor({
                     el: event.currentTarget,
-                    item: overflowModalItem,
+                    note: overflowModalNote,
                   })
                 }
               >
@@ -1182,19 +1182,19 @@ const NoteList = ({
       )}
       <Menu
         anchorEl={formatMenuAnchor}
-        open={Boolean(formatMenuAnchor && formatMenuItem)}
+        open={Boolean(formatMenuAnchor && formatMenuNote)}
         onClose={() => {
           setFormatMenuAnchor(null);
-          setFormatMenuItem(null);
+          setformatMenuNote(null);
         }}
       >
-        {formatMenuItem && (
+        {formatMenuNote && (
           <>
             <MenuItem
               onClick={() => {
-                handleToggleBullet(formatMenuItem);
+                handleToggleBullet(formatMenuNote);
                 setFormatMenuAnchor(null);
-                setFormatMenuItem(null);
+                setformatMenuNote(null);
               }}
             >
               <Box
@@ -1203,15 +1203,15 @@ const NoteList = ({
               >
                 <Icon path={mdiFormatListBulleted} size={0.7} />
               </Box>
-              {allNonEmptyRowsBulleted(formatMenuItem.text)
+              {allNonEmptyRowsBulleted(formatMenuNote.text)
                 ? "Del bullets"
                 : "Add bullets"}
             </MenuItem>
             <MenuItem
               onClick={() => {
-                onAddCheckboxes(formatMenuItem);
+                onAddCheckboxes(formatMenuNote);
                 setFormatMenuAnchor(null);
-                setFormatMenuItem(null);
+                setformatMenuNote(null);
               }}
             >
               <Box
@@ -1220,7 +1220,7 @@ const NoteList = ({
               >
                 <Icon path={mdiCheckboxMarked} size={0.7} />
               </Box>
-              {allNonEmptyRowsCheckboxes(formatMenuItem.text)
+              {allNonEmptyRowsCheckboxes(formatMenuNote.text)
                 ? "Del checkboxes"
                 : "Add checkboxes"}
             </MenuItem>
@@ -1233,8 +1233,8 @@ const NoteList = ({
         onClose={closeLabelMenu}
       >
         <MenuItem
-          autoFocus={labelMenuAnchor?.item.labelId === null}
-          selected={labelMenuAnchor?.item.labelId === null}
+          autoFocus={labelMenuAnchor?.note.labelId === null}
+          selected={labelMenuAnchor?.note.labelId === null}
           onClick={() => handleLabelSelect(null)}
           sx={{ color: colors.blueGrey[300] }}
         >
@@ -1254,8 +1254,8 @@ const NoteList = ({
         {labels.map((label) => (
           <MenuItem
             key={label.id}
-            autoFocus={labelMenuAnchor?.item.labelId === label.id}
-            selected={labelMenuAnchor?.item.labelId === label.id}
+            autoFocus={labelMenuAnchor?.note.labelId === label.id}
+            selected={labelMenuAnchor?.note.labelId === label.id}
             onClick={() => handleLabelSelect(label.id)}
           >
             <Box
@@ -1272,10 +1272,10 @@ const NoteList = ({
           </MenuItem>
         ))}
       </Menu>
-      {dueDateDialogItem && (
+      {dueDateDialogNote && (
         <DueDateDialog
           open
-          onClose={() => setDueDateDialogItem(null)}
+          onClose={() => setdueDateDialogNote(null)}
           value={dueDateValue}
           onChange={(value) => setDueDateValue(value)}
           minDate={today}
@@ -1289,13 +1289,13 @@ const NoteList = ({
           onSave={handleSaveDueDate}
           onGoogleCalendar={handleAddToGoogleCalendar}
           googleCalendarDisabled={
-            !dueDateValue || !dueDateDialogItem.text.trim()
+            !dueDateValue || !dueDateDialogNote.text.trim()
           }
           onRemove={() => {
-            onDueChange(dueDateDialogItem, null);
-            setDueDateDialogItem(null);
+            onDueChange(dueDateDialogNote, null);
+            setdueDateDialogNote(null);
           }}
-          showRemoveButton={dueDateDialogItem.due !== undefined}
+          showRemoveButton={dueDateDialogNote.due !== undefined}
           dueDaysByDate={dueDaysByDate ?? new Map()}
           noteCountsByDay={noteCountsByDay ?? new Map()}
           title="Set due date"
